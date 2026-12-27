@@ -8,6 +8,7 @@ import {
   normalizeUsgsQuakes,
   normalizeUsgsWater,
   normalizeGridIntensity,
+  normalizeTreasuryDebt,
   toRss2,
   escapeXml,
 } from '../src/civicpulse.mjs';
@@ -58,6 +59,12 @@ test('Normalizers preserve exact source_url and fields', () => {
   }, 'https://api.carbonintensity.org.uk/intensity');
   assert.equal(gridItems[0].actual_gco2_kwh, 41);
   assert.equal(gridItems[0].index, 'low');
+
+  const fiscalItems = normalizeTreasuryDebt({
+    data: [{ record_date: '2026-12-23', tot_pub_debt_out_amt: '40833934536082.87', debt_held_public_amt: '33053726903343.55' }],
+  }, 'https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny');
+  assert.equal(fiscalItems[0].record_date, '2026-12-23');
+  assert.equal(fiscalItems[0].total_public_debt_usd, 40833934536082.87);
 });
 
 test('toRss2 escapes XML and outputs valid RSS 2.0', () => {
