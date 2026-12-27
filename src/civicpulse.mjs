@@ -177,6 +177,34 @@ export async function fetchGridIntensity(opts = {}) {
   return { source_url: sourceUrl, count: items.length, items };
 }
 
+export function buildTreasuryDebtUrl({ limit = 5 } = {}) {
+  const url = new URL('https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny');
+  url.searchParams.set('sort', '-record_date');
+  url.searchParams.set('page[size]', String(limit));
+  return url.toString();
+}
+
+export function normalizeTreasuryDebt(json, sourceUrl) {
+  const rows = Array.isArray(json?.data) ? json.data : [];
+  return rows.map((r) => ({
+    id: `treasury-${r.record_date || ''}`,
+    source: 'US-Treasury-FiscalData',
+    source_url: sourceUrl,
+    record_date: r.record_date || '',
+    total_public_debt_usd: r.tot_pub_debt_out_amt ? Number(r.tot_pub_debt_out_amt) : null,
+    debt_held_public_usd: r.debt_held_public_amt ? Number(r.debt_held_public_amt) : null,
+    headline: `US Public Debt (${r.record_date || '?'}): $${r.tot_pub_debt_out_amt || '?'}`,
+    link: sourceUrl,
+  }));
+}
+
+export async function fetchTreasuryDebt(opts = {}) {
+  const sourceUrl = buildTreasuryDebtUrl(opts);
+  const data = await fetchJson(sourceUrl, opts);
+  const items = normalizeTreasuryDebt(data, sourceUrl);
+  return { source_url: sourceUrl, count: items.length, items };
+}
+
 export function toRss2(items, { title = 'CivicPulse Public Telemetry', link = 'https://themoonlightlabs.github.io/civicpulse/', description = 'Verifiable public-interest telemetry from NWS & USGS.' } = {}) {
   const rssItems = (items || []).map((item) => {
     const itemTitle = item.headline || (item.magnitude != null ? `M${item.magnitude} - ${item.place}` : `${item.site_name}: ${item.value} ${item.unit}`);
