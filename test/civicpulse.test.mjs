@@ -9,6 +9,7 @@ import {
   normalizeUsgsWater,
   normalizeGridIntensity,
   normalizeTreasuryDebt,
+  normalizeFaaStatusXml,
   toRss2,
   escapeXml,
 } from '../src/civicpulse.mjs';
@@ -65,6 +66,10 @@ test('Normalizers preserve exact source_url and fields', () => {
   }, 'https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny');
   assert.equal(fiscalItems[0].record_date, '2026-12-23');
   assert.equal(fiscalItems[0].total_public_debt_usd, 40833934536082.87);
+
+  const faaItems = normalizeFaaStatusXml('<AIRPORT_STATUS_INFORMATION><Update_Time>Sun Dec 27 01:10:05 2026 GMT</Update_Time><Ground_Delay><ARPT>SFO</ARPT><Reason>other</Reason><Avg>1 hour and 29 minutes</Avg><Max>6 hours and 56 minutes</Max></Ground_Delay></AIRPORT_STATUS_INFORMATION>', 'https://nasstatus.faa.gov/api/airport-status-information');
+  assert.equal(faaItems[0].airport, 'SFO');
+  assert.equal(faaItems[0].avg_delay, '1 hour and 29 minutes');
 });
 
 test('toRss2 escapes XML and outputs valid RSS 2.0', () => {
