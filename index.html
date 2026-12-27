@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CivicPulse — Zero-Key Public Infrastructure &amp; Civic Telemetry</title>
+  <style>
+    :root {
+      --bg: #070d18;
+      --panel: #0f172a;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --dim: #94a3b8;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 24px 20px 48px; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 22px; }
+    .badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .sub { color: var(--dim); font-size: 14px; margin-top: 4px; }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: var(--text);
+      cursor: pointer;
+    }
+    button.primary {
+      background: rgba(52, 211, 153, 0.16);
+      border-color: var(--emerald);
+      color: var(--emerald);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      gap: 16px;
+    }
+    .col {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .col h2 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      font-family: var(--mono);
+      color: var(--cyan);
+      display: flex;
+      justify-content: space-between;
+    }
+    .card {
+      background: #09101f;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .card h3 { margin: 0 0 6px; font-size: 14px; }
+    .meta { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+    .sev-high { color: var(--rose); font-weight: 700; }
+    .sev-med { color: var(--amber); font-weight: 700; }
+    .sev-ok { color: var(--emerald); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>CivicPulse <span class="badge">ZERO-KEY PUBLIC TELEMETRY</span></h1>
+        <div class="sub">Live NWS Weather Alerts + USGS Earthquakes + Open-Meteo Air Quality</div>
+      </div>
+      <div class="controls">
+        <button class="primary" id="btn-refresh">Refresh Live Feeds</button>
+        <button id="btn-csv">Export CSV</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="col">
+        <h2><span>NWS Weather Alerts (US)</span><span id="cnt-nws">0</span></h2>
+        <div id="list-nws">Loading...</div>
+      </section>
+      <section class="col">
+        <h2><span>USGS Earthquakes (M2.5+ Day)</span><span id="cnt-usgs">0</span></h2>
+        <div id="list-usgs">Loading...</div>
+      </section>
+      <section class="col">
+        <h2><span>Open-Meteo Air Quality (NYC)</span><span id="cnt-aq">0</span></h2>
+        <div id="list-aq">Loading...</div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    let exportRows = [];
+
+    async function loadFeeds() {
+      exportRows = [["source", "title", "detail"]];
+      const [nwsRes, usgsRes, aqRes] = await Promise.allSettled([
+        fetch("https://api.weather.gov/alerts/active?status=actual&limit=8").then(r => r.json()),
+        fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson").then(r => r.json()),
+        fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=40.71&longitude=-74.01&hourly=pm2_5,us_aqi&forecast_days=1").then(r => r.json())
+      ]);
+
+      const nws = nwsRes.status === "fulfilled" ? (nwsRes.value.features || []).slice(0, 8) : [];
+      document.getElementById("cnt-nws").textContent = nws.length;
+      document.getElementById("list-nws").innerHTML = nws.map(f => {
+        const p = f.properties || {};
+        exportRows.push(["NWS", `"${(p.event || "").replace(/"/g, '""')}"`, `"${(p.areaDesc || "").replace(/"/g, '""')}"`]);
+        return `<div class="card"><h3>${p.event || "Alert"}</h3><div class="meta"><span class="sev-med">${p.severity || "Unknown"}</span> &bull; ${p.areaDesc || ""}</div></div>`;
+      }).join("") || "<div class='meta'>No active alerts.</div>";
+
+      const quakes = usgsRes.status === "fulfilled" ? (usgsRes.value.features || []).slice(0, 8) : [];
+      document.getElementById("cnt-usgs").textContent = quakes.length;
+      document.getElementById("list-usgs").innerHTML = quakes.map(q => {
+        const p = q.properties || {};
+        const mag = Number(p.mag || 0).toFixed(1);
+        exportRows.push(["USGS", `"M${mag} ${p.place || ""}"`, new Date(p.time).toISOString()]);
+        return `<div class="card"><h3>M${mag} &mdash; ${p.place || "Unknown"}</h3><div class="meta">${new Date(p.time).toLocaleString()}</div></div>`;
+      }).join("") || "<div class='meta'>No recent quakes.</div>";
+
+      const aq = aqRes.status === "fulfilled" ? aqRes.value : null;
+      const times = aq?.hourly?.time?.slice(0, 6) || [];
+      const aqi = aq?.hourly?.us_aqi?.slice(0, 6) || [];
+      document.getElementById("cnt-aq").textContent = times.length;
+      document.getElementById("list-aq").innerHTML = times.map((t, i) => {
+        const val = aqi[i] ?? "N/A";
+        exportRows.push(["Open-Meteo AQ", t, `US AQI ${val}`]);
+        return `<div class="card"><h3>${t.replace("T", " ")} UTC</h3><div class="meta">US AQI: <span class="sev-ok">${val}</span></div></div>`;
+      }).join("") || "<div class='meta'>No air quality data.</div>";
+    }
+
+    document.getElementById("btn-refresh").addEventListener("click", loadFeeds);
+    document.getElementById("btn-csv").addEventListener("click", () => {
+      const blob = new Blob([exportRows.map(r => r.join(",")).join("\n")], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "civicpulse-telemetry.csv";
+      a.click();
+    });
+
+    loadFeeds();
+  </script>
+</body>
+</html>
