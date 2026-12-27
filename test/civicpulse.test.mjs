@@ -7,6 +7,7 @@ import {
   normalizeNwsAlerts,
   normalizeUsgsQuakes,
   normalizeUsgsWater,
+  normalizeGridIntensity,
   toRss2,
   escapeXml,
 } from '../src/civicpulse.mjs';
@@ -51,6 +52,12 @@ test('Normalizers preserve exact source_url and fields', () => {
   }, 'https://waterservices.usgs.gov/nwis/iv/?sites=01646500');
   assert.equal(waterItems[0].value, '3.45');
   assert.equal(waterItems[0].unit, 'ft');
+
+  const gridItems = normalizeGridIntensity({
+    data: [{ from: '2026-12-27T00:30Z', to: '2026-12-27T01:00Z', intensity: { forecast: 36, actual: 41, index: 'low' } }],
+  }, 'https://api.carbonintensity.org.uk/intensity');
+  assert.equal(gridItems[0].actual_gco2_kwh, 41);
+  assert.equal(gridItems[0].index, 'low');
 });
 
 test('toRss2 escapes XML and outputs valid RSS 2.0', () => {
