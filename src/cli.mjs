@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { fetchNwsAlerts, fetchUsgsQuakes, fetchUsgsWater, toRss2 } from './civicpulse.mjs';
+import { fetchNwsAlerts, fetchUsgsQuakes, fetchUsgsWater, fetchGridIntensity, toRss2 } from './civicpulse.mjs';
 
 function parseArgs(argv) {
   const [cmd, ...rest] = argv;
@@ -36,8 +36,10 @@ async function main() {
     });
   } else if (cmd === 'water') {
     result = await fetchUsgsWater({ state: flags.state, site: flags.site, limit });
+  } else if (cmd === 'grid') {
+    result = await fetchGridIntensity();
   } else {
-    console.error('Usage: node src/cli.mjs <alerts|quakes|water> [--state CA] [--severity Severe,Extreme] [--min-mag 2.5] [--hours 24] [--site 01646500] [--limit 15] [--format json|rss]');
+    console.error('Usage: node src/cli.mjs <alerts|quakes|water|grid> [--state CA] [--severity Severe,Extreme] [--min-mag 2.5] [--hours 24] [--site 01646500] [--limit 15] [--format json|rss]');
     process.exit(1);
   }
 
