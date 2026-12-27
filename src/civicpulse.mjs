@@ -205,6 +205,55 @@ export async function fetchTreasuryDebt(opts = {}) {
   return { source_url: sourceUrl, count: items.length, items };
 }
 
+export function buildFaaStatusUrl() {
+  return 'https://nasstatus.faa.gov/api/airport-status-information';
+}
+
+export function normalizeFaaStatusXml(xml, sourceUrl) {
+  const text = String(xml ?? '');
+  const updateMatch = text.match(/<Update_Time>([^<]+)<\/Update_Time>/);
+  const updateTime = updateMatch ? updateMatch[1].trim() : '';
+  const items = [];
+  const gdRegex = /<Ground_Delay>([\s\S]*?)<\/Ground_Delay>/g;
+  let m;
+  while ((m = gdRegex.exec(text)) !== null) {
+    const block = m[1];
+    const arpt = (block.match(/<ARPT>([^<]+)<\/ARPT>/) || [])[1] || 'UNKNOWN';
+    const reason = (block.match(/<Reason>([^<]+)<\/Reason>/) || [])[1] || 'unknown';
+    const avg = (block.match(/<Avg>([^<]+)<\/Avg>/) || [])[1] || '';
+    const max = (block.match(/<Max>([^<]+)<\/Max>/) || [])[1] || '';
+    items.push({
+      id: `faa-gd-${arpt}`,
+      source: 'FAA-NAS-Status',
+      source_url: sourceUrl,
+      airport: arpt,
+      delay_type: 'Ground Delay Program',
+      reason,
+      avg_delay: avg,
+      max_delay: max,
+      update_time: updateTime,
+      headline: `FAA Ground Delay ${arpt}: avg ${avg || '?'} (reason: ${reason})`,
+      link: sourceUrl,
+    });
+  }
+  return items;
+}
+
+export async function fetchFaaStatus(opts = {}) {
+  const sourceUrl = buildFaaStatusUrl();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs || DEFAULT_TIMEOUT_MS);
+  try {
+    const res = await fetch(sourceUrl, { signal: controller.signal, headers: { 'User-Agent': USER_AGENT } });
+    if (!res.ok) throw new Error(`HTTP ${res.status} from ${sourceUrl}`);
+    const xml = await res.text();
+    const items = normalizeFaaStatusXml(xml, sourceUrl);
+    return { source_url: sourceUrl, count: items.length, items };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function toRss2(items, { title = 'CivicPulse Public Telemetry', link = 'https://themoonlightlabs.github.io/civicpulse/', description = 'Verifiable public-interest telemetry from NWS & USGS.' } = {}) {
   const rssItems = (items || []).map((item) => {
     const itemTitle = item.headline || (item.magnitude != null ? `M${item.magnitude} - ${item.place}` : `${item.site_name}: ${item.value} ${item.unit}`);
