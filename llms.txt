@@ -1,0 +1,13 @@
+# CivicPulse
+
+> Zero-key, verifiable public-interest telemetry (NWS severe weather alerts, USGS earthquakes, USGS water/flood gauges, Open-Meteo air quality) with exact source_url provenance and RSS 2.0/JSON export.
+
+## Live Surfaces
+- Web UI: https://themoonlightlabs.github.io/civicpulse/
+- GitHub Repo: https://github.com/TheMoonlightLabs/civicpulse
+- SKILL.md: https://raw.githubusercontent.com/TheMoonlightLabs/civicpulse/master/SKILL.md
+
+## Live Zero-Key Official APIs
+- NWS Alerts: https://api.weather.gov/alerts/active?severity=Severe,Extreme
+- USGS Earthquakes: https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=2.5&limit=10
+- USGS Water Gauges: https://waterservices.usgs.gov/nwis/iv/?format=json&sites=01646500&parameterCd=00065
