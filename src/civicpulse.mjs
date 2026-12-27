@@ -150,6 +150,33 @@ export async function fetchUsgsWater(opts = {}) {
   return { source_url: sourceUrl, count: items.length, items };
 }
 
+export function buildGridIntensityUrl() {
+  return 'https://api.carbonintensity.org.uk/intensity';
+}
+
+export function normalizeGridIntensity(json, sourceUrl) {
+  const rows = Array.isArray(json?.data) ? json.data : [];
+  return rows.map((r) => ({
+    id: `${r.from || ''}-${r.to || ''}`,
+    source: 'UK-Grid-CarbonIntensity',
+    source_url: sourceUrl,
+    from: r.from || '',
+    to: r.to || '',
+    forecast_gco2_kwh: r.intensity?.forecast ?? null,
+    actual_gco2_kwh: r.intensity?.actual ?? null,
+    index: r.intensity?.index || 'unknown',
+    headline: `Grid Carbon Intensity: ${r.intensity?.actual ?? r.intensity?.forecast ?? '?'} gCO2/kWh (${r.intensity?.index || 'unknown'})`,
+    link: sourceUrl,
+  }));
+}
+
+export async function fetchGridIntensity(opts = {}) {
+  const sourceUrl = buildGridIntensityUrl();
+  const data = await fetchJson(sourceUrl, opts);
+  const items = normalizeGridIntensity(data, sourceUrl);
+  return { source_url: sourceUrl, count: items.length, items };
+}
+
 export function toRss2(items, { title = 'CivicPulse Public Telemetry', link = 'https://themoonlightlabs.github.io/civicpulse/', description = 'Verifiable public-interest telemetry from NWS & USGS.' } = {}) {
   const rssItems = (items || []).map((item) => {
     const itemTitle = item.headline || (item.magnitude != null ? `M${item.magnitude} - ${item.place}` : `${item.site_name}: ${item.value} ${item.unit}`);
